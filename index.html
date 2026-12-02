@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sevenshuffles: how many shuffles until a deck is really mixed?</title>
+    <meta
+      name="description"
+      content="Three identical decks shuffled side by side, one shuffle at a time: riffle, overhand, pile dealing and more. With the exact distance from a fair shuffle for the riffle, and honest lower bounds for everything else."
+    />
+    <meta name="author" content="Mehmet Burak Taşkaya" />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:title" content="How many shuffles until a deck is really mixed?" />
+    <meta
+      property="og:description"
+      content="A riffled deck of 52 goes from fully ordered to nearly random between the fifth and the tenth shuffle. An overhand shuffle takes far longer, and dealing into piles never gets there. An interactive simulation."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:image"
+      content="https://mehmetburaktaskaya.github.io/sevenshuffles/social-preview.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <script>
+      // The theme is set before first paint, so a dark-mode visitor never gets a flash of light.
+      (function () {
+        var stored = null;
+        try {
+          stored = localStorage.getItem('theme');
+        } catch (e) {}
+        var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = stored || (dark ? 'dark' : 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#stage">Skip to the simulation</a>
+
+    <header class="masthead">
+      <div class="masthead-text">
+        <h1>How many shuffles until a deck is really mixed?</h1>
+        <p class="deck">
+          Three copies of one ordered deck, each shuffled its own way, one shuffle at a time. The
+          colour of a card is the place it started in, so you can watch the order go, or not go.
+        </p>
+      </div>
+      <button class="quiet" id="theme-toggle" type="button" aria-label="Switch colour theme">
+        <span id="theme-label">Dark</span>
+      </button>
+    </header>
+
+    <main class="layout">
+      <section class="stage" id="stage" aria-label="Simulation">
+        <div class="transport">
+          <button class="primary" id="play" type="button" aria-keyshortcuts="Space">Play</button>
+          <div class="stepper" role="group" aria-label="One shuffle at a time">
+            <button id="back" type="button" aria-label="One shuffle back" aria-keyshortcuts=",">
+              ‹
+            </button>
+            <output id="step-label" aria-hidden="true">Step</output>
+            <button
+              id="forward"
+              type="button"
+              aria-label="One shuffle forward"
+              aria-keyshortcuts="."
+            >
+              ›
+            </button>
+          </div>
+          <button id="restart" type="button" aria-keyshortcuts="R">Restart</button>
+          <button id="finish" type="button" aria-keyshortcuts="S">Skip to the end</button>
+          <div class="stepper" role="group" aria-label="Shuffles per second">
+            <button id="slower" type="button" aria-label="Slower" aria-keyshortcuts="[">−</button>
+            <output id="rate" aria-live="off">1/s</output>
+            <button id="faster" type="button" aria-label="Faster" aria-keyshortcuts="]">+</button>
+          </div>
+
+          <div class="seed">
+            <label for="seed">Seed</label>
+            <input id="seed" type="number" min="0" max="999999" step="1" inputmode="numeric" />
+            <button id="reseed" type="button" aria-keyshortcuts="N">New seed</button>
+          </div>
+        </div>
+
+        <div class="timeline">
+          <p class="clock" id="clock"></p>
+          <input id="timeline" type="range" min="0" max="12" step="1" aria-label="Shuffle shown" />
+        </div>
+
+        <div id="lanes"></div>
+
+        <div class="verdict" id="verdict" aria-live="polite">
+          <p class="verdict-line" id="verdict-line"></p>
+          <p class="verdict-detail" id="verdict-detail"></p>
+        </div>
+
+        <div class="tries" aria-label="Setups to try">
+          <span class="tries-label">Try</span>
+          <button type="button" data-preset="default">Riffle, overhand, piles</button>
+          <button type="button" data-preset="faro">Eight perfect faros</button>
+          <button type="button" data-preset="sloppy">A riffle with clumps</button>
+          <button type="button" data-preset="pickup">Piles picked up at random</button>
+          <button type="button" data-preset="patience">Give overhand 150 shuffles</button>
+          <button type="button" data-preset="small">A hand of thirteen</button>
+          <button type="button" data-preset="double">Two decks together</button>
+        </div>
+
+        <div class="legend" aria-label="Legend">
+          <ul>
+            <li>
+              <span class="ramp" aria-hidden="true"></span>
+              Colour: the card’s place in the fresh deck, top to bottom
+            </li>
+            <li>
+              <svg viewBox="0 0 28 16" aria-hidden="true">
+                <path d="M4 8h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+              </svg>
+              Two cards that started as neighbours and still are
+            </li>
+            <li>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M13 8 5 3v10z" fill="var(--accent)" />
+              </svg>
+              The shuffle on show
+            </li>
+          </ul>
+          <p>
+            The strip at the top of each lane is the deck as it lies now, top card on the left.
+            Below it, every shuffle so far adds one row, so the block reads downwards like a core
+            sample: a smooth band is order, interleaved bands are the packets of a riffle, and noise
+            is what a mixed deck looks like. A <em>rising sequence</em> is a run of cards 1, 2, 3, …
+            that still come in that order as you go through the deck; a fresh deck is one such run,
+            and a fair shuffle of 52 cards has 26.5 of them on average and about one surviving pair
+            of neighbours. The meter is about the method, not about the one deck you see: it says
+            how far the whole distribution of possible decks is from a fair shuffle. Click a row to
+            go back to it.
+          </p>
+        </div>
+      </section>
+
+      <aside class="settings" aria-label="Settings">
+        <details id="settings-details">
+          <summary>Settings</summary>
+          <form id="settings" onsubmit="return false;"></form>
+          <div class="settings-actions">
+            <button id="copy-link" type="button">Copy link to this setup</button>
+            <button id="reset" type="button">Reset settings</button>
+            <button id="shortcuts-open" type="button" aria-keyshortcuts="?">
+              Keyboard shortcuts
+            </button>
+          </div>
+        </details>
+      </aside>
+
+      <section class="panel" id="ensemble" aria-labelledby="ensemble-title">
+        <div class="panel-head">
+          <h2 id="ensemble-title">Where does each card end up?</h2>
+          <p>
+            One deck cannot show whether a shuffle is fair, because every order is as likely as any
+            other once it is. So each method shuffles thousands of fresh decks, and the maps count
+            where every card lands: one row per card of the fresh deck, one column per place in the
+            shuffled one. A fair shuffle paints an even grey. Anything else is leftover order. A
+            fourth set of decks is shuffled fairly by the computer and put through the same
+            measurements, to show what chance alone produces.
+          </p>
+        </div>
+        <div class="panel-controls">
+          <button class="primary" id="ens-run" type="button" aria-keyshortcuts="M">
+            Run again
+          </button>
+          <label class="inline-field">
+            Decks per method
+            <select id="decks">
+              <option value="2000">2,000</option>
+              <option value="10000">10,000</option>
+              <option value="40000">40,000</option>
+            </select>
+          </label>
+          <label class="inline-field view-field">
+            <span>Show the decks</span>
+            <input id="view" type="range" min="0" max="12" step="1" />
+            <output id="view-label" for="view"></output>
+          </label>
+          <p id="ens-status" role="status"></p>
+        </div>
+        <div class="heat-grid" id="heat-grid"></div>
+        <p class="axis-note">
+          Rows: card 1 of the fresh deck at the top. Columns: the top of the shuffled deck on the
+          left. Darker means more decks. Click a row to follow that card below.
+        </p>
+        <div class="table-wrap">
+          <table class="stat-table" id="stat-table"></table>
+        </div>
+        <p class="axis-note">
+          Every “≥” is a floor on the distance from a fair shuffle, not an estimate of it. A value
+          in bold stands clear of what the fair decks give through the same measurement; one that is
+          not bold may be nothing but sampling noise. The chi-square asks whether the map is flatter
+          or lumpier than chance allows; a small <i>p</i> means lumpier.
+        </p>
+        <p class="panel-summary" id="ens-summary"></p>
+
+        <div class="find">
+          <h3>Can you still find the card?</h3>
+          <p class="find-text" id="find-summary"></p>
+          <label class="inline-field find-field">
+            <span>Follow</span>
+            <input id="find-card" type="range" min="0" max="51" step="1" />
+            <output id="find-card-label" for="find-card"></output>
+          </label>
+          <div class="find-grid" id="find-grid"></div>
+          <p class="axis-note">
+            Each bar is one place in the deck, top on the left, and its height the share of decks in
+            which the chosen card was found there. The dashed line is the even share every place
+            would have after a fair shuffle.
+          </p>
+        </div>
+      </section>
+
+      <section class="panel" id="cutoff" aria-labelledby="cutoff-title">
+        <div class="panel-head">
+          <h2 id="cutoff-title">Nothing, nothing, nothing, then all at once</h2>
+          <p>
+            The thin line is the exact distance of a riffled deck from a fair shuffle, computed from
+            the formula of Bayer and Diaconis and not from simulated decks. It stays at 1 for
+            several shuffles, then falls within a few, and after that halves with every shuffle.
+            This sudden drop is what probabilists call a cutoff. The coloured lines are the lanes
+            above as measured on the trial decks: for each, the largest floor found on its distance.
+            They can sit below the truth, never above it, except for the sampling noise marked by
+            the grey band.
+          </p>
+        </div>
+        <div class="curve-wrap">
+          <canvas
+            id="curve-canvas"
+            role="img"
+            aria-label="Distance from a fair shuffle against the number of shuffles: the exact curve for the riffle and the measured floors for the three lanes"
+          ></canvas>
+        </div>
+        <ul class="curve-key" aria-label="Key">
+          <li><span class="key-line key-exact" aria-hidden="true"></span>Riffle, exact</li>
+          <li>
+            <span class="key-line key-lane" aria-hidden="true"></span>Lanes 1 to 3, measured floor
+          </li>
+          <li><span class="key-band" aria-hidden="true"></span>What fair decks reach by chance</li>
+        </ul>
+        <p class="panel-summary" id="curve-summary"></p>
+      </section>
+
+      <section class="panel how" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <div class="prose">
+          <div>
+            <h3>A deck is an arrangement</h3>
+            <p>
+              The deck holds <var>n</var> cards, numbered by where they start. A shuffle is a rule,
+              usually a random one, for rearranging them. After <var>k</var> shuffles each of the
+              <var>n</var>! possible orders π has some probability <var>P</var><sub>k</sub>(π). The
+              deck is perfectly mixed when all of them are 1/<var>n</var>!, and the usual measure of
+              how far it is from that is the total-variation distance
+            </p>
+            <p class="equation">
+              ‖<var>P</var><sub>k</sub> − <var>U</var>‖ = ½ Σ<sub>π</sub> |<var>P</var
+              ><sub>k</sub>(π) − 1/<var>n</var>!|
+            </p>
+            <p>
+              It runs from 0 to 1 and has a plain meaning: it is the largest edge any bet about the
+              deck can have over the same bet on a fair deck. At 0.3 there is still something you
+              could win 30 percentage points more often than you should.
+            </p>
+            <h3>The shuffles</h3>
+            <p>
+              <strong>Riffle.</strong> The Gilbert–Shannon–Reeds model. The deck is cut at a
+              binomial point, as if each card tossed a coin for its half. The halves are then
+              dropped together, and the next card falls from a half with probability proportional to
+              the cards that half still holds. Every way of interleaving the two halves is then
+              equally likely.
+            </p>
+            <p>
+              <strong>Sloppy riffle.</strong> The same, except that with the chosen stickiness the
+              next card follows the last one out of the same hand, which leaves clumps. This variant
+              is my own, to see what clumping costs; at stickiness 0 it is the riffle above.
+            </p>
+            <p>
+              <strong>Overhand.</strong> Packets are slid off the top and dropped onto one another,
+              so the packets end up in reverse order and the cards inside each keep theirs. In the
+              standard model, due to Pemantle, every gap between two cards is a cut with the same
+              probability <var>p</var>, independently; here <var>p</var> is one over the average
+              packet size. (His version reverses each packet where it lies, which is the same thing
+              with the whole deck turned over.)
+            </p>
+            <p>
+              <strong>Pile dealing.</strong> Cards are dealt one at a time onto <var>k</var> piles
+              in rotation, which reverses each pile, and the piles are stacked left to right or in a
+              random order. With a fixed order there is no chance in it at all.
+            </p>
+            <p>
+              <strong>Perfect faro.</strong> An exact cut in the middle and a perfect one-by-one
+              interleave, top card staying on top (an out-shuffle). No chance either.
+              <strong>Random swaps.</strong> Two places are picked at random and their cards change
+              places; one swap counts as one shuffle. <strong>Cut only.</strong> One cut at a random
+              point.
+            </p>
+            <h3>The riffle, exactly</h3>
+            <p>
+              Bayer and Diaconis showed that after <var>k</var> riffles the probability of an order
+              depends only on its number <var>r</var> of rising sequences:
+            </p>
+            <p class="equation">
+              <var>P</var><sub>k</sub>(π) = C(2<sup>k</sup> + <var>n</var> − <var>r</var>,
+              <var>n</var>) / 2<sup>kn</sup>
+            </p>
+            <p>
+              The number of orders with <var>r</var> rising sequences is the Eulerian number
+              A(<var>n</var>, <var>r</var>), so the distance is a sum of <var>n</var> terms:
+            </p>
+            <p class="equation">
+              ‖<var>P</var><sub>k</sub> − <var>U</var>‖ = ½ Σ<sub>r</sub> A(<var>n</var>,
+              <var>r</var>) |C(2<sup>k</sup> + <var>n</var> − <var>r</var>, <var>n</var>) / 2<sup
+                >kn</sup
+              >
+              − 1/<var>n</var>!|
+            </p>
+            <p>
+              The page evaluates this in whole-number arithmetic, because the terms differ by more
+              than sixty orders of magnitude, and the tests check the result against the table in
+              their paper. For large decks the drop happens around (3/2) log₂ <var>n</var>
+              shuffles.
+            </p>
+          </div>
+          <div>
+            <h3>Everything else: floors, not answers</h3>
+            <p>
+              For the other shuffles nobody has such a formula, and 52! orders cannot be counted by
+              simulation. What can be done is to look at the decks through a keyhole. Whatever is
+              seen through it is at most as far from fair as the whole deck is, so each keyhole
+              gives a floor on the distance. The page uses three:
+            </p>
+            <ul>
+              <li>
+                <strong>Rising sequences.</strong> How many a deck has, compared with the exact
+                Eulerian distribution of a fair deck. For the riffle this keyhole loses nothing,
+                which is why the measured line lies on the exact one.
+              </li>
+              <li>
+                <strong>Single cards.</strong> Where one card ends up, compared with an even spread;
+                the worst card counts. This is one row of the map.
+              </li>
+              <li>
+                <strong>Counting.</strong> If one shuffle can have at most <var>M</var> different
+                results, <var>k</var> shuffles reach at most <var>M</var><sup>k</sup> orders, and a
+                deck confined to a share <var>s</var> of all orders is at least 1 − <var>s</var>
+                from fair. No decks are needed for this one.
+              </li>
+            </ul>
+            <p>
+              The first two are estimated from a finite number of decks and therefore never read
+              exactly zero, even for a fair shuffle. That is what the fair decks are for: they show
+              how large the readings get by chance alone. A reading is treated as real only when it
+              stands clear of theirs.
+            </p>
+            <p>
+              The chi-square test of the whole map does not give a distance, only a yes or no. Its
+              cells are tied together (every deck puts one card in each place), which makes the
+              plain statistic too large by a factor <var>n</var>/(<var>n</var> − 1) against a
+              chi-square with (<var>n</var> − 1)² degrees of freedom; the page corrects for that.
+            </p>
+            <p>
+              <strong>None of this can show that a shuffle is fair.</strong> A shuffle can look
+              perfect through every keyhole here and still be far from fair. Pile dealing with a
+              random pick-up is the standing example: its maps go flat within a handful of shuffles,
+              while counting proves it is still almost as far from fair as it can be.
+            </p>
+            <h3>Finding the card</h3>
+            <p>
+              The decks are split into two halves. For every card the guesser learns from one half
+              where it most often lies, and is tested on the other half, so the success rate is not
+              flattered by chance in the way a maximum taken from the same data would be.
+            </p>
+            <h3>What this leaves out</h3>
+            <ul>
+              <li>
+                Real hands. Both the riffle and the overhand model are the mathematically convenient
+                ones. Nobody cuts a deck by tossing a coin for every card, and a real overhand
+                shuffle need not cut every gap with the same probability.
+              </li>
+              <li>
+                Every shuffle starts from the same fully ordered deck and uses the same method
+                throughout. Mixing methods, or cutting between riffles, is not modelled.
+              </li>
+              <li>
+                “Mixed” means close in total variation. A game that only cares about some feature of
+                the deck may be satisfied sooner, and a patient opponent later.
+              </li>
+              <li>
+                The floors look only at rising sequences, single cards and counts. Pairs of cards,
+                or cards that travel together, are not examined, so the floors for the overhand
+                shuffle in particular are probably far too low.
+              </li>
+              <li>
+                Decks of 4 to 104 cards. The exact curve is exact for any of them; the trial decks
+                use an ordinary pseudo-random generator.
+              </li>
+            </ul>
+            <h3>Where this comes from</h3>
+            <p>
+              D. Bayer and P. Diaconis, “Trailing the dovetail shuffle to its lair”,
+              <cite>The Annals of Applied Probability</cite> 2 (1992), 294–313, for the riffle
+              formula, the table for 52 cards and the (3/2) log₂ <var>n</var> cutoff. R. Pemantle,
+              “Randomization time for the overhand shuffle”,
+              <cite>Journal of Theoretical Probability</cite> 2 (1989), 37–49, for the overhand
+              model and the first bounds on its mixing time, between orders <var>n</var>² and
+              <var>n</var>² log <var>n</var>. J. Jonasson, “The overhand shuffle mixes in
+              Θ(<var>n</var>² log <var>n</var>) steps”,
+              <cite>The Annals of Applied Probability</cite> 16 (2006), 231–243, for the matching
+              lower bound. P. Diaconis and M. Shahshahani, “Generating a random permutation with
+              random transpositions”,
+              <cite>Zeitschrift für Wahrscheinlichkeitstheorie und verwandte Gebiete</cite> 57
+              (1981), 159–179, for random swaps, which mix after about ½ <var>n</var> log
+              <var>n</var> of them. P. Diaconis, R. L. Graham and W. M. Kantor, “The mathematics of
+              perfect shuffles”, <cite>Advances in Applied Mathematics</cite> 4 (1983), 175–196, for
+              the faro.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <p>
+        Made by
+        <a href="https://github.com/MehmetBurakTaskaya" rel="author">Mehmet Burak Taşkaya</a>. One
+        of a few small simulations of single questions.
+        <a href="https://github.com/MehmetBurakTaskaya/sevenshuffles">Source on GitHub</a>, MIT
+        licensed.
+      </p>
+    </footer>
+
+    <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <dl>
+        <div>
+          <dt><kbd>Space</kbd></dt>
+          <dd>Play or pause</dd>
+        </div>
+        <div>
+          <dt><kbd>.</kbd> <kbd>,</kbd></dt>
+          <dd>One shuffle forward or back</dd>
+        </div>
+        <div>
+          <dt><kbd>[</kbd> <kbd>]</kbd></dt>
+          <dd>Fewer or more shuffles per second</dd>
+        </div>
+        <div>
+          <dt><kbd>R</kbd></dt>
+          <dd>Restart from the fresh deck</dd>
+        </div>
+        <div>
+          <dt><kbd>S</kbd></dt>
+          <dd>Skip to the last shuffle</dd>
+        </div>
+        <div>
+          <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt>
+          <dd>Next shuffling method in that lane</dd>
+        </div>
+        <div>
+          <dt><kbd>N</kbd></dt>
+          <dd>New seed</dd>
+        </div>
+        <div>
+          <dt><kbd>M</kbd></dt>
+          <dd>Shuffle the trial decks again</dd>
+        </div>
+        <div>
+          <dt><kbd>T</kbd></dt>
+          <dd>Light or dark theme</dd>
+        </div>
+        <div>
+          <dt><kbd>?</kbd></dt>
+          <dd>This list</dd>
+        </div>
+      </dl>
+      <form method="dialog">
+        <button class="primary" type="submit">Close</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

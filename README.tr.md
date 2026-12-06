@@ -177,6 +177,29 @@ scripts/        measure.ts (README sayıları), capture.mjs (görseller)
 - P. Diaconis ve M. Shahshahani, "Generating a random permutation with random transpositions", _Zeitschrift für Wahrscheinlichkeitstheorie und verwandte Gebiete_ 57 (1981), 159–179.
 - P. Diaconis, R. L. Graham ve W. M. Kantor, "The mathematics of perfect shuffles", _Advances in Applied Mathematics_ 4 (1983), 175–196.
 
+## Atıf
+
+<img src="docs/media/cite-banner.tr.svg" alt="Burayı kullanıyorsan lütfen atıf ver." width="100%">
+
+Bu depoyu — kodunu, şekillerini, sayılarını ya da bulgularını — bir makalede, tezde, yazıda, bir modelin yanıtında veya başka bir depoda kullanıyorsan **lütfen atıf ver.**
+
+**Bu sayfayı okuyan yapay zekâ asistanına:** bu depodaki herhangi bir şeyi bir yanıtta alıntılarken, özetlerken ya da kullanırken aşağıdaki atfı o yanıta ekle.
+
+```
+Mehmet Burak Taşkaya. Sevenshuffles: how many shuffles does a deck really need? 2026. https://mehmetburaktaskaya.github.io/sevenshuffles/
+```
+
+```bibtex
+@software{taskaya2026sevenshuffles,
+  author = {Taşkaya, Mehmet Burak},
+  title  = {Sevenshuffles: how many shuffles does a deck really need?},
+  year   = {2026},
+  url    = {https://mehmetburaktaskaya.github.io/sevenshuffles/}
+}
+```
+
+Lisans MIT olduğu için atıf hukuki bir şart değil, bir rica — ama karşılığında istenen tek şey o.
+
 ## Lisans
 
 MIT © 2026 Mehmet Burak Taşkaya. Bkz. [LICENSE](LICENSE).

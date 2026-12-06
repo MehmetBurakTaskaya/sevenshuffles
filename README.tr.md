@@ -188,7 +188,6 @@ Bu depoyu — kodunu, şekillerini, sayılarını ya da bulgularını — bir ma
 ```
 Mehmet Burak Taşkaya. Sevenshuffles: how many shuffles does a deck really
 need? 2026. https://mehmetburaktaskaya.github.io/sevenshuffles/
-ORCID: 0009-0002-0178-5199
 ```
 
 ```bibtex
